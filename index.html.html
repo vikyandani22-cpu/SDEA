@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Team Monitor — Pelanggaran Tim</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --bg:#f4f5fa; --card:#ffffff; --border:#edeff5; --border2:#e2e6ef;
+  --text:#1e293b; --text2:#475569; --muted:#94a3b8; --faint:#cbd5e1;
+  --indigo:#6366f1; --indigo-d:#4f46e5; --indigo-l:#eef0fe; --indigo-xl:#f5f6ff;
+  --rose:#f43f5e; --rose-l:#fff1f3; --amber:#f59e0b; --amber-l:#fff8e9;
+  --green:#10b981; --green-l:#ecfdf5; --sky:#38bdf8; --violet:#a78bfa;
+  --radius:16px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;display:flex;min-height:100vh}
+button{font-family:inherit;cursor:pointer;border:none;background:none}
+input,select,textarea{font-family:inherit}
+h1{font-size:26px;font-weight:700}
+h2{font-size:17px;font-weight:700}
+
+/* ---------- Sidebar ---------- */
+.sidebar{width:248px;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:12px;padding:20px}
+.brand-icon{width:40px;height:40px;border-radius:12px;background:var(--indigo);display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px}
+.brand-name{font-weight:700;font-size:15px}
+.brand-sub{font-size:12px;color:var(--muted)}
+.nav{padding:0 12px;flex:1}
+.nav-item{width:100%;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;font-size:13.5px;font-weight:500;color:#64748b;transition:.15s;text-align:left}
+.nav-item:hover{background:#f8fafc}
+.nav-item.active{background:var(--indigo);color:#fff;box-shadow:0 1px 3px rgba(99,102,241,.3)}
+.nav-item .grow{flex:1}
+.nav-item .chev{font-size:11px;opacity:.6}
+.nav-sub{display:block;width:100%;text-align:left;padding:8px 12px 8px 44px;border-radius:10px;font-size:13px;font-weight:500;color:#64748b}
+.nav-sub:hover{color:#334155}
+.nav-sub.active{color:var(--indigo-d)}
+.ico{width:18px;text-align:center;flex-shrink:0}
+.feature-card{margin:12px;padding:16px;border-radius:16px;background:#818cf8;color:#fff}
+.feature-card .fc-title{font-weight:600;font-size:14px;margin-bottom:10px}
+.feature-card .fc-item{display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0;color:#e0e7ff}
+.profile{display:flex;align-items:center;gap:12px;padding:16px;border-top:1px solid var(--border)}
+.profile-av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#f472b6,#e11d48);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.profile-name{font-size:13px;font-weight:600}
+.profile-role{font-size:11px;color:var(--muted)}
+
+/* ---------- Main ---------- */
+.main{flex:1;padding:28px;overflow-x:hidden;min-width:0}
+.mobilenav{display:none;gap:8px;overflow-x:auto;margin-bottom:16px;padding-bottom:4px}
+.mobilenav button{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--card);border:1px solid var(--border2);color:#475569}
+.mobilenav button.active{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+.banner{display:flex;align-items:flex-start;gap:10px;background:#fffaf0;border:1px solid #fdeacb;color:#92400e;border-radius:14px;padding:12px 16px;font-size:12.5px;margin-bottom:16px;line-height:1.5}
+.banner.online{background:var(--green-l);border-color:#d3f4e4;color:#047857}
+
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
+.greet{font-weight:600;margin-top:8px}
+.sub{font-size:13px;color:var(--muted);margin-top:2px}
+.head-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.datebox{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border2);border-radius:10px;padding:8px 14px;font-size:13px;color:#334155}
+
+/* ---------- Components ---------- */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.card-p{padding:20px}
+.card-title{font-weight:600;font-size:15px;margin-bottom:16px}
+.card-title small{font-weight:400;color:var(--muted);font-size:13px}
+
+.btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:10px;font-size:13px;font-weight:500;transition:.15s}
+.btn-primary{background:var(--indigo);color:#fff}
+.btn-primary:hover{background:var(--indigo-d)}
+.btn-outline{background:var(--card);border:1px solid #c7d2fe;color:var(--indigo)}
+.btn-outline:hover{background:var(--indigo-xl)}
+.btn-ghost{border:1px solid var(--border2);color:#475569}
+.btn-ghost:hover{background:#f8fafc}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-sm{padding:6px 14px;font-size:12.5px}
+.link{color:var(--indigo);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.link:hover{text-decoration:underline}
+.iconbtn{padding:6px;border-radius:8px;color:var(--muted)}
+.iconbtn:hover{background:var(--indigo-xl);color:var(--indigo)}
+.iconbtn.danger:hover{background:var(--rose-l);color:var(--rose)}
+
+.label{display:block;font-size:13px;font-weight:500;color:#334155;margin-bottom:6px}
+.label .req{color:var(--rose)}
+.input{width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border2);font-size:13.5px;color:var(--text);background:#fff;outline:none}
+.input:focus{border-color:var(--indigo);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+textarea.input{resize:vertical}
+.field{margin-bottom:16px}
+
+.badge{display:inline-block;padding:4px 12px;border-radius:8px;font-size:12px;font-weight:500;white-space:nowrap}
+.b-green{background:var(--green-l);color:#059669}
+.b-amber{background:var(--amber-l);color:#d97706}
+.b-rose{background:var(--rose-l);color:var(--rose)}
+
+/* stat cards */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.stat{border-radius:var(--radius);border:1px solid;padding:16px}
+.t-indigo{background:#f5f6ffcc;border-color:#e0e4fd}
+.t-rose{background:#fff5f6cc;border-color:#fde0e5}
+.t-amber{background:#fffaf0cc;border-color:#fdeacb}
+.t-green{background:#f2fdf8cc;border-color:#d3f4e4}
+.stat-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.stat-icon{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px}
+.si-indigo{background:var(--indigo)}.si-rose{background:var(--rose)}.si-amber{background:#fbbf24}.si-green{background:var(--green)}
+.stat-label{font-size:12.5px;font-weight:500;color:#475569}
+.stat-value{font-size:32px;font-weight:700;line-height:1}
+.stat-delta{font-size:12px;font-weight:500;margin-top:10px;min-height:16px;display:flex;align-items:center;gap:4px}
+.d-green{color:var(--green)}.d-rose{color:var(--rose)}.d-amber{color:var(--amber)}.d-muted{color:var(--muted)}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:12px;font-weight:500;color:var(--muted);padding:10px 12px 10px 0;border-bottom:1px solid var(--border)}
+.tbl td{padding:12px 12px 12px 0;border-bottom:1px solid #f6f7fb;vertical-align:middle}
+.tbl tr:hover td{background:#fafbfe}
+.tbl .name{font-weight:500;white-space:nowrap}
+.tbl .date{color:#64748b;white-space:nowrap}
+.tbl .sub-main{font-weight:500}
+.tbl .sub-cat{font-size:11.5px;color:var(--muted)}
+.tbl-wrap{overflow-x:auto}
+.clickable{cursor:pointer}
+
+/* avatar */
+.avatar{border-radius:50%;color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.av-0{background:linear-gradient(135deg,#818cf8,#4f46e5)}
+.av-1{background:linear-gradient(135deg,#fb7185,#e11d48)}
+.av-2{background:linear-gradient(135deg,#fbbf24,#d97706)}
+.av-3{background:linear-gradient(135deg,#34d399,#059669)}
+.av-4{background:linear-gradient(135deg,#38bdf8,#0284c7)}
+.av-5{background:linear-gradient(135deg,#a78bfa,#7c3aed)}
+.av-lg{width:48px;height:48px;font-size:14px}
+.av-md{width:44px;height:44px;font-size:13px}
+.av-sm{width:28px;height:28px;font-size:10px}
+.av-xs{width:24px;height:24px;font-size:9px}
+
+.progress{height:6px;background:#f1f5f9;border-radius:999px;overflow:hidden;width:100%}
+.progress>div{height:100%;border-radius:999px}
+.p-green{background:#34d399}.p-amber{background:#fbbf24}.p-rose{background:#fb7185}
+.g-green{color:#10b981}.g-amber{color:#f59e0b}.g-rose{color:#f43f5e}
+
+.grid{display:grid;gap:16px}
+.g-2{grid-template-columns:1fr 1fr}
+.g-32{grid-template-columns:3fr 2fr}
+.g-4{grid-template-columns:repeat(4,1fr)}
+.g-5{grid-template-columns:repeat(5,1fr)}
+.g-3{grid-template-columns:repeat(3,1fr)}
+
+.member-card{border:1px solid var(--border);border-radius:16px;padding:16px;text-align:center;background:#fff;display:flex;flex-direction:column;align-items:center;gap:8px;transition:.15s;width:100%}
+.member-card:hover{border-color:#c7d2fe;box-shadow:0 2px 6px rgba(15,23,42,.06)}
+.member-card .mc-name{font-size:13.5px;font-weight:600;line-height:1.25}
+.member-card .mc-count{font-size:12px;color:var(--muted)}
+.member-card .mc-grade{font-size:12px;font-weight:600}
+
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 16px;text-align:center}
+.empty .e-icon{width:48px;height:48px;border-radius:50%;background:#f8fafc;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--faint)}
+.empty .e-text{font-size:13px;color:var(--muted);max-width:300px}
+
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal{background:#fff;border-radius:18px;width:100%;max-width:520px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 50px rgba(15,23,42,.25)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 14px;position:sticky;top:0;background:#fff;border-radius:18px 18px 0 0;z-index:2}
+.modal-head h3{font-size:16px;font-weight:700}
+.modal-body{padding:0 24px 24px}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:6px}
+.detail-box{background:#f8fafc;border-radius:14px;padding:16px;font-size:13px;display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.detail-box .k{color:var(--muted)}
+
+/* level radio */
+.level-group{display:inline-flex;align-items:center;gap:18px;border:1px solid var(--border2);border-radius:10px;padding:9px 14px}
+.level-opt{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:#64748b}
+.level-opt input{accent-color:var(--indigo)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot-g{background:#34d399}.dot-a{background:#fbbf24}.dot-r{background:#fb7185}
+
+/* toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;font-size:13px;padding:10px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.3);z-index:100;opacity:0;pointer-events:none;transition:.25s}
+.toast.show{opacity:1}
+
+/* kanban */
+.kanban-head{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600}
+.kh-rose{background:var(--rose-l);color:var(--rose)}
+.kh-amber{background:var(--amber-l);color:#d97706}
+.kh-green{background:var(--green-l);color:#059669}
+.kanban-card{width:100%;text-align:left;background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px;margin-top:10px;transition:.15s}
+.kanban-card:hover{border-color:#c7d2fe;box-shadow:0 2px 6px rgba(15,23,42,.06)}
+
+/* report layout */
+.report-head{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 16px;border-bottom:1px solid var(--border)}
+.report-body{display:flex}
+.side-tabs{width:168px;flex-shrink:0;border-right:1px solid var(--border);padding:12px;display:flex;flex-direction:column;gap:4px}
+.side-tab{text-align:left;padding:10px 14px;border-radius:12px;font-size:13px;font-weight:500;color:#64748b;display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
+.side-tab:hover{background:#f8fafc}
+.side-tab.active{background:var(--indigo-l);color:var(--indigo-d)}
+.report-content{flex:1;padding:24px;min-width:0;display:flex;flex-direction:column;gap:20px}
+
+.panel{border-radius:16px;padding:16px;border:1px solid}
+.pn-indigo{background:#f5f6ff80;border-color:#e0e4fd}
+.pn-amber{background:#fffaf080;border-color:#fdeacb}
+.pn-green{background:#f2fdf880;border-color:#d3f4e4}
+.pn-rose{background:#fff5f680;border-color:#fde0e5}
+.panel h4{font-size:13px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.pn-indigo h4{color:#4338ca}.pn-amber h4{color:#b45309}.pn-green h4{color:#047857}.pn-rose h4{color:#e11d48}
+.panel ul{list-style:none;font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+.pn-green ul{color:#065f46}.pn-rose ul{color:#be123c}
+.mini-card{background:#fff;border:1px solid #e0e4fd;border-radius:12px;padding:12px}
+.mini-card .k{font-size:11.5px;color:var(--muted);margin-bottom:2px}
+.mini-card .v{font-weight:600;font-size:13.5px}
+.mini-card .n{font-size:12px;color:var(--indigo);font-weight:500;margin-top:2px}
+.rec-item{display:flex;gap:10px;font-size:12.5px;background:#fff;border:1px solid #fdeacb;border-radius:12px;padding:10px 14px;margin-top:8px}
+.rec-item .num{color:var(--amber);font-weight:700;flex-shrink:0}
+.rec-item .area{font-size:11px;color:var(--muted);display:block;margin-top:2px}
+
+.hbar-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.hbar-label{font-size:12px;color:#64748b;width:110px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar-track{flex:1;height:9px;background:#f1f5f9;border-radius:999px;overflow:hidden}
+.hbar-track>div{height:100%;border-radius:999px}
+.hbar-val{font-size:12.5px;font-weight:600;width:28px;text-align:right}
+
+.sub-row{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;padding:5px 0;border-bottom:1px solid #f6f7fb;gap:8px}
+.sub-row .cat{color:var(--faint)}
+.sub-row .cnt{font-weight:600}
+.sub-row .cnt.hot{color:var(--rose)}
+
+.legend-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:8px;margin-bottom:8px}
+.legend-row .lg{display:flex;align-items:center;gap:8px;color:#64748b;min-width:0}
+.legend-row .lg span.sw{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.legend-row b{white-space:nowrap}
+
+.cat-item{width:100%;display:flex;align-items:center;gap:12px;padding:16px 20px;text-align:left}
+.cat-sub-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f6f7fb;font-size:13px}
+.chart-box{position:relative;width:100%}
+.loading{display:flex;align-items:center;justify-content:center;padding:80px 0;color:var(--muted);font-size:14px;gap:10px}
+
+@media(max-width:1100px){
+  .stats{grid-template-columns:1fr 1fr}
+  .g-32,.g-2{grid-template-columns:1fr}
+  .g-5{grid-template-columns:repeat(3,1fr)}
+  .g-4{grid-template-columns:1fr 1fr}
+}
+@media(max-width:1024px){
+  .sidebar{display:none}
+  .mobilenav{display:flex}
+  .main{padding:16px}
+}
+@media(max-width:640px){
+  .g-5{grid-template-columns:1fr 1fr}
+  .g-3{grid-template-columns:1fr}
+  .g-4{grid-template-columns:1fr 1fr}
+  .report-body{flex-direction:column}
+  .side-tabs{width:100%;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--border)}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= SIDEBAR ================= -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-icon">◆</div>
+    <div>
+      <div class="brand-name">Team Monitor</div>
+      <div class="brand-sub">Pelanggaran Tim</div>
+    </div>
+  </div>
+  <nav class="nav" id="nav"></nav>
+  <div class="feature-card">
+    <div class="fc-title">Fitur Utama</div>
+    <div class="fc-item">✓ Input pelanggaran harian</div>
+    <div class="fc-item">✓ Tracking perbaikan</div>
+    <div class="fc-item">✓ Analisis trend &amp; pola</div>
+    <div class="fc-item">✓ Report untuk penilaian</div>
+    <div class="fc-item">✓ Export ke Excel/PDF</div>
+  </div>
+  <div class="profile">
+    <div class="profile-av">VA</div>
+    <div style="flex:1">
+      <div class="profile-name">Viky Andani</div>
+      <div class="profile-role">Head Secretary</div>
+    </div>
+    <span style="color:var(--muted);font-size:11px">▾</span>
+  </div>
+</aside>
+
+<!-- ================= MAIN ================= -->
+<main class="main">
+  <div class="mobilenav" id="mobilenav"></div>
+  <div id="banner"></div>
+  <div id="main"><div class="loading">⏳ Memuat data...</div></div>
+</main>
+
+<div id="modal-root"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   TEAM MONITOR — Pelanggaran Tim (Multi-user via Supabase)
+
+   >>> KONFIGURASI: isi 2 baris di bawah ini dengan data dari
+   >>> Supabase Dashboard → Project Settings → API
+   ============================================================ */
+const SUPABASE_URL      = "https://yashvickkobspkiyncww.supabase.co/rest/v1/";   // contoh: https://abcdxyz.supabase.co
+const SUPABASE_ANON_KEY = "sb_publishable_kX589AIk4WRx4ZazAovNRg_bfPpVJDK";      // anon public key (string panjang)
+/* ============================================================ */
+
+"use strict";
+
+const OTHER = "Lainnya";
+const LEVELS = ["Rendah","Sedang","Tinggi"];
+const STATUSES = ["Belum Diperbaiki","Dalam Perbaikan","Selesai"];
+const TODAY = new Date().toISOString().slice(0,10);
+const SYNC_INTERVAL_MS = 30000; // auto-sync tiap 30 detik
+
+const DEFAULT_CATALOG = [
+  {name:"Performance & Output",subs:["Pekerjaan terlambat selesai","Deadline terlewat","Hasil kerja tidak lengkap","Hasil kerja banyak revisi","Salah input data","Dokumen tidak sesuai format","Dokumen hilang / tidak ditemukan","Follow up tidak dilakukan","Target kerja tidak tercapai","Kualitas hasil di bawah standar"]},
+  {name:"Initiative & Ownership",subs:["Menunggu instruksi","Tidak melakukan follow up","Tidak memberikan solusi","Tidak melakukan eskalasi","Tidak memiliki sense of urgency","Menghindari tanggung jawab","Tidak melakukan improvement","Tidak melakukan checking ulang"]},
+  {name:"Work Attitude & Professionalism",subs:["Terlambat masuk","Pulang sebelum waktunya","Tidak disiplin","Tidak sopan","Kurang responsif","Tidak menjaga kerahasiaan","Tidak mematuhi SOP","Tidak menjaga etika kerja","Tidak hadir tanpa pemberitahuan","Mengabaikan instruksi"]},
+  {name:"Communication & Reporting",subs:["Tidak memberikan update","Laporan terlambat","Informasi tidak lengkap","Salah menyampaikan informasi","Miskomunikasi dengan stakeholder","Tidak konfirmasi pekerjaan","Tidak membuat notulen","Notulen tidak akurat","Reminder tidak dilakukan","Reporting tidak sesuai jadwal"]},
+  {name:"Role-Specific Capability",subs:["Salah membuat surat","Salah membuat memo","Salah penjadwalan","Booking meeting salah","Booking perjalanan salah","Kesalahan administrasi","Pengarsipan buruk","Pengelolaan dokumen kurang baik","Tidak memahami proses bisnis","Penggunaan sistem kurang baik"]},
+  {name:"Executive Assistant CEO",subs:["Jadwal CEO bentrok","Reminder meeting terlambat","Briefing CEO kurang lengkap","Material meeting belum siap","Tindak lanjut keputusan CEO tidak dilakukan","Koordinasi lintas divisi kurang","Perjalanan dinas tidak siap","Dokumen CEO kurang lengkap","Prioritas pekerjaan salah","Informasi penting terlambat disampaikan"]},
+  {name:OTHER,subs:[]}
+];
+
+const CAT_SHORT = {"Performance & Output":"Performance","Initiative & Ownership":"Initiative","Work Attitude & Professionalism":"Attitude","Communication & Reporting":"Komunikasi","Role-Specific Capability":"Role-Specific","Executive Assistant CEO":"EA CEO",[OTHER]:"Lainnya"};
+const CAT_COLORS = {"Performance & Output":"#6366f1","Initiative & Ownership":"#f59e0b","Work Attitude & Professionalism":"#f43f5e","Communication & Reporting":"#34d399","Role-Specific Capability":"#38bdf8","Executive Assistant CEO":"#a78bfa",[OTHER]:"#cbd5e1"};
+const CAT_RECS = {
+  "Performance & Output":["Terapkan deadline internal H-1 sebelum due date + checklist kualitas sebelum submit.","Review beban kerja & prioritas mingguan bersama atasan langsung agar target realistis."],
+  "Initiative & Ownership":["Coaching ownership: biasakan pola Situasi → Opsi → Rekomendasi sebelum eskalasi.","Terapkan aturan \"no blank problem\" — setiap kendala wajib disertai usulan solusi."],
+  "Work Attitude & Professionalism":["Coaching kedisiplinan + komitmen tertulis, monitor ketat selama 2 minggu.","Sosialisasi ulang SOP terkait dan wajib konfirmasi pemahaman (sign-off)."],
+  "Communication & Reporting":["Standarkan SLA laporan H+1 jam 10:00 dengan reminder otomatis.","Gunakan template update harian Done–Doing–Blocked di grup tim."],
+  "Role-Specific Capability":["Training teknis sesuai gap (administrasi, sistem, penjadwalan) dalam 30 hari.","Buat SOP ringkas + double-check oleh rekan sebelum dokumen difinalisasi."],
+  "Executive Assistant CEO":["Wajib konfirmasi ganda jadwal & material meeting CEO pada H-1.","Checklist standar persiapan CEO (agenda, dokumen, logistik) setiap sore."],
+  [OTHER]:["Review kasus secara spesifik bersama anggota, tentukan corrective & preventive action."]
+};
+
+const MONTHS_ID = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+const MONTHS_FULL = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+
+/* ---------- Database (Supabase) + fallback lokal ---------- */
+let sb = null;
+function dbConfigured(){
+  return typeof window.supabase !== "undefined" && SUPABASE_URL.indexOf("https://") === 0 && SUPABASE_ANON_KEY.length > 20;
+}
+const store = {
+  ok:false,
+  init(){ try{ localStorage.setItem("__tm_t","1"); localStorage.removeItem("__tm_t"); this.ok=true; }catch(e){ this.ok=false; } },
+  load(k,d){ if(!this.ok) return d; try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  save(k,v){ if(!this.ok) return; try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+store.init();
+
+const vFromDb = r=>({id:r.id,date:r.date,memberId:r.member_id,category:r.category,sub:r.sub,level:r.level,status:r.status,description:r.description||"",impact:r.impact||"",initialAction:r.initial_action||"",notes:r.notes||"",fixAction:r.fix_action||"",fixDate:r.fix_date||""});
+const mFromDb = r=>({id:r.id,name:r.name,role:r.role,color:r.color||0});
+
+/* ---------- State ---------- */
+const state = {
+  page:"dashboard",
+  groups:{pelanggaran:true,laporan:false,pengaturan:false,master:false},
+  members:[], violations:[], catalog:DEFAULT_CATALOG,
+  reportTab:"anggota", reportMember:null,
+  teamFilter:"all",
+  filter:{q:"",member:"all",status:"all",cat:"all"},
+  range:{from:TODAY.slice(0,8)+"01",to:TODAY},
+  openCat:0, charts:{}, loaded:false, syncing:false
+};
+
+function persistLocal(){
+  store.save("tm_members",state.members);
+  store.save("tm_violations",state.violations);
+  store.save("tm_catalog",state.catalog);
+}
+
+async function loadAll(){
+  if(sb){
+    const [rm,rv,rc] = await Promise.all([
+      sb.from("members").select("*").order("id"),
+      sb.from("violations").select("*").order("date",{ascending:false}).order("id",{ascending:false}),
+      sb.from("catalog").select("*").order("sort")
+    ]);
+    if(rm.error||rv.error||rc.error){
+      toast("Gagal memuat data: "+ (rm.error||rv.error||rc.error).message);
+      return false;
+    }
+    state.members = rm.data.map(mFromDb);
+    state.violations = rv.data.map(vFromDb);
+    if(rc.data.length===0){
+      // seed katalog default sekali saja
+      const rows = DEFAULT_CATALOG.map((c,i)=>({name:c.name,subs:c.subs,sort:c.name===OTHER?999:i}));
+      await sb.from("catalog").insert(rows);
+      state.catalog = DEFAULT_CATALOG.map(c=>({name:c.name,subs:[...c.subs]}));
+    } else {
+      state.catalog = rc.data.map(r=>({name:r.name,subs:Array.isArray(r.subs)?r.subs:[]}));
+    }
+  } else {
+    state.members = store.load("tm_members",[]);
+    state.violations = store.load("tm_violations",[]);
+    state.catalog = store.load("tm_catalog",DEFAULT_CATALOG);
+  }
+  state.loaded = true;
+  return true;
+}
+
+function snapshot(){ return JSON.stringify([state.members,state.violations,state.catalog]); }
+
+async function backgroundSync(){
+  if(!sb || state.syncing) return;
+  if($("#modal-root").innerHTML) return; // jangan ganggu saat modal terbuka
+  const ae=document.activeElement;
+  if(ae && ["INPUT","SELECT","TEXTAREA"].includes(ae.tagName)) return; // jangan ganggu saat mengetik
+  state.syncing = true;
+  const before = snapshot();
+  try{ await loadAll(); }catch(e){}
+  state.syncing = false;
+  if(snapshot()!==before) render();
+}
+
+/* ---------- Helpers ---------- */
+const $ = (s)=>document.querySelector(s);
+const esc = (s)=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtDate = (iso)=>{ if(!iso) return "-"; const d=new Date(iso+"T00:00:00"); return `${d.getDate()} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`; };
+const fmtDateFull = (iso)=>{ const d=new Date(iso+"T00:00:00"); return `${d.getDate()} ${MONTHS_FULL[d.getMonth()]} ${d.getFullYear()}`; };
+const catShort = (c)=>CAT_SHORT[c]||c;
+const catColor = (c)=>CAT_COLORS[c]||"#cbd5e1";
+const memberById = (id)=>state.members.find(m=>m.id===id);
+const monthKey = (iso)=>({y:+iso.slice(0,4),m:+iso.slice(5,7)});
+const monthsWindow = (()=>{ const now=new Date(TODAY+"T00:00:00"); const arr=[]; for(let i=6;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); arr.push({y:d.getFullYear(),m:d.getMonth()+1,label:MONTHS_ID[d.getMonth()]}); } return arr; })();
+
+function grade(count){
+  if(count<=4) return {label:"Baik",cls:"g-green",bar:"p-green",pct:Math.max(15,count*12)};
+  if(count<=9) return {label:"Cukup Baik",cls:"g-amber",bar:"p-amber",pct:40+count*4};
+  return {label:"Perlu Perbaikan",cls:"g-rose",bar:"p-rose",pct:Math.min(100,55+count*3)};
+}
+const levelBadge = (l)=>`<span class="badge ${l==="Rendah"?"b-green":l==="Sedang"?"b-amber":"b-rose"}">${l}</span>`;
+const statusBadge = (s)=>`<span class="badge ${s==="Selesai"?"b-green":s==="Dalam Perbaikan"?"b-amber":"b-rose"}">${s}</span>`;
+const avatar = (m,cls)=>`<div class="avatar ${cls} av-${m.color%6}">${esc(m.name.split(" ").map(n=>n[0]).slice(0,2).join("").toUpperCase())}</div>`;
+const emptyState = (text,action,fn)=>`<div class="empty"><div class="e-icon">📥</div><div class="e-text">${esc(text)}</div>${action?`<button class="link" onclick="${fn}">${esc(action)} →</button>`:""}</div>`;
+
+function byCat(list){ const t={}; list.forEach(v=>t[v.category]=(t[v.category]||0)+1); return Object.entries(t).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value); }
+function bySub(list){ const t={}; list.forEach(v=>{const k=v.sub+"||"+v.category; t[k]=(t[k]||0)+1;}); return Object.entries(t).map(([k,value])=>{const [sub,category]=k.split("||"); return {sub,category,value};}).sort((a,b)=>b.value-a.value); }
+function trendOf(list){ return monthsWindow.map(w=>({label:w.label,n:list.filter(v=>{const q=monthKey(v.date); return q.y===w.y&&q.m===w.m;}).length})); }
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2600); }
+
+/* ---------- Charts ---------- */
+function destroyCharts(){ Object.values(state.charts).forEach(c=>{try{c.destroy();}catch(e){}}); state.charts={}; }
+function lineChart(id,labels,data){
+  const el=document.getElementById(id); if(!el) return;
+  state.charts[id]=new Chart(el,{type:"line",data:{labels,datasets:[{label:"Pelanggaran",data,borderColor:"#7c7ff3",backgroundColor:"#7c7ff3",borderWidth:2.5,pointRadius:3.5,pointBackgroundColor:"#7c7ff3",tension:.35}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0,color:"#94a3b8",font:{size:11}},grid:{color:"#eef0f6"}},x:{ticks:{color:"#94a3b8",font:{size:11}},grid:{display:false}}}}});
+}
+function barChart(id,labels,data){
+  const el=document.getElementById(id); if(!el) return;
+  state.charts[id]=new Chart(el,{type:"bar",data:{labels,datasets:[{label:"Pelanggaran",data,backgroundColor:"#a5b4fc",borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0,color:"#94a3b8",font:{size:11}},grid:{color:"#eef0f6"}},x:{ticks:{color:"#94a3b8",font:{size:11}},grid:{display:false}}}}});
+}
+function doughnutChart(id,items){
+  const el=document.getElementById(id); if(!el) return;
+  state.charts[id]=new Chart(el,{type:"doughnut",data:{labels:items.map(i=>i.name),datasets:[{data:items.map(i=>i.value),backgroundColor:items.map(i=>catColor(i.name)),borderWidth:2,borderColor:"#fff"}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:"58%",plugins:{legend:{display:false}}}});
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+const NAV = [
+  {key:"dashboard",icon:"▦",label:"Dashboard"},
+  {group:"pelanggaran",icon:"📋",label:"Pelanggaran",subs:[{key:"__input",label:"Input Harian"},{key:"data",label:"Semua Data"}]},
+  {key:"tracking",icon:"⇄",label:"Tracking Perbaikan"},
+  {group:"laporan",icon:"📄",label:"Laporan & Report",subs:[{key:"report",label:"Report & Analisis"}]},
+  {key:"analisis",icon:"◔",label:"Analisis"},
+  {key:"penilaian",icon:"★",label:"Penilaian"},
+  {group:"pengaturan",icon:"⚙",label:"Pengaturan",subs:[{key:"jenis",label:"Jenis & Sub Complaint"}]},
+  {group:"master",icon:"🗄",label:"Master Data",subs:[{key:"members",label:"Anggota Tim"}]}
+];
+
+function renderNav(){
+  $("#nav").innerHTML = NAV.map(n=>{
+    if(n.group){
+      const open = state.groups[n.group];
+      return `<button class="nav-item" onclick="app.toggleGroup('${n.group}')"><span class="ico">${n.icon}</span><span class="grow">${n.label}</span><span class="chev">${open?"▴":"▾"}</span></button>` +
+        (open? n.subs.map(s=>`<button class="nav-sub ${state.page===s.key?"active":""}" onclick="${s.key==="__input"?"app.openInput()":`app.nav('${s.key}')`}">${s.label}</button>`).join(""):"");
+    }
+    return `<button class="nav-item ${state.page===n.key?"active":""}" onclick="app.nav('${n.key}')"><span class="ico">${n.icon}</span><span class="grow">${n.label}</span></button>`;
+  }).join("");
+  $("#mobilenav").innerHTML = [["dashboard","Dashboard"],["data","Semua Data"],["tracking","Tracking"],["report","Report"],["analisis","Analisis"],["penilaian","Penilaian"],["jenis","Jenis"],["members","Anggota"]]
+    .map(([k,l])=>`<button class="${state.page===k?"active":""}" onclick="app.nav('${k}')">${l}</button>`).join("") +
+    `<button onclick="app.openInput()" style="background:var(--indigo-l);color:var(--indigo-d);border-color:transparent">+ Input</button>`;
+}
+
+function renderBanner(){
+  const b=$("#banner");
+  if(sb){ b.innerHTML=""; return; }
+  if(dbConfigured()===false && typeof window.supabase==="undefined"){
+    b.innerHTML=`<div class="banner">⚠ <div><b>Library database gagal dimuat.</b> Periksa koneksi internet lalu refresh. Sementara ini data tersimpan di perangkat ini saja.</div></div>`;
+  } else {
+    b.innerHTML=`<div class="banner">⚠ <div><b>Mode lokal (belum multi-user).</b> Data hanya tersimpan di perangkat ini. Untuk mengaktifkan multi-user: isi <b>SUPABASE_URL</b> dan <b>SUPABASE_ANON_KEY</b> di bagian atas file index.html (lihat panduan), lalu deploy ulang.</div></div>`;
+  }
+}
+
+function render(){
+  destroyCharts();
+  renderNav();
+  renderBanner();
+  const p=state.page;
+  if(p==="dashboard") renderDashboard();
+  else if(p==="data") renderData();
+  else if(p==="tracking") renderTracking();
+  else if(p==="report") renderReport();
+  else if(p==="analisis") renderAnalisis();
+  else if(p==="penilaian") renderPenilaian();
+  else if(p==="jenis") renderJenis();
+  else if(p==="members") renderMembers();
+}
+
+/* ---------------- DASHBOARD ---------------- */
+function statCards(){
+  const V=state.violations;
+  const now=monthKey(TODAY);
+  const prev= now.m===1?{y:now.y-1,m:12}:{y:now.y,m:now.m-1};
+  const inM=(v,k)=>{const q=monthKey(v.date);return q.y===k.y&&q.m===k.m;};
+  const thisMonth=V.filter(v=>inM(v,now)).length;
+  const lastMonth=V.filter(v=>inM(v,prev)).length;
+  const open=V.filter(v=>v.status==="Belum Diperbaiki").length;
+  const done=V.filter(v=>v.status==="Selesai").length;
+  let monthDelta="";
+  if(lastMonth>0){
+    const d=Math.round(((thisMonth-lastMonth)/lastMonth)*100);
+    monthDelta = d<=0 ? `<span class="d-green">▾ ${Math.abs(d)}% dari bulan lalu</span>` : `<span class="d-rose">▴ ${d}% dari bulan lalu</span>`;
+  } else monthDelta = `<span class="d-muted">belum ada pembanding bulan lalu</span>`;
+  return `<div class="stats">
+    <div class="stat t-indigo"><div class="stat-head"><div class="stat-icon si-indigo">👥</div><div class="stat-label">Total Pelanggaran (YTD)</div></div><div class="stat-value">${V.length}</div><div class="stat-delta"><span class="d-muted">akumulasi seluruh data</span></div></div>
+    <div class="stat t-rose"><div class="stat-head"><div class="stat-icon si-rose">📅</div><div class="stat-label">Pelanggaran Bulan Ini</div></div><div class="stat-value">${thisMonth}</div><div class="stat-delta">${monthDelta}</div></div>
+    <div class="stat t-amber"><div class="stat-head"><div class="stat-icon si-amber">⚠</div><div class="stat-label">Belum Diperbaiki</div></div><div class="stat-value">${open}</div><div class="stat-delta"><span class="d-amber">${open>0?"Perlu ditindaklanjuti":"Semua tertangani"}</span></div></div>
+    <div class="stat t-green"><div class="stat-head"><div class="stat-icon si-green">✔</div><div class="stat-label">Perbaikan Selesai</div></div><div class="stat-value">${done}</div><div class="stat-delta"><span class="d-green">kumulatif YTD</span></div></div>
+  </div>`;
+}
+
+function violationRows(rows){
+  return rows.map(v=>{
+    const m=memberById(v.memberId);
+    return `<tr>
+      <td class="date">${fmtDate(v.date)}</td>
+      <td class="name">${esc(m?m.name:"-")}</td>
+      <td><div class="sub-main">${esc(v.sub)}</div><div class="sub-cat">${esc(v.category)}</div></td>
+      <td>${levelBadge(v.level)}</td>
+      <td>${statusBadge(v.status)}</td>
+      <td style="text-align:center"><button class="iconbtn" onclick="app.viewDetail(${v.id})" title="Lihat detail">👁</button></td>
+    </tr>`;
+  }).join("");
+}
+function violationTable(rows,withEmptyAction=true){
+  if(!rows.length) return emptyState("Belum ada data pelanggaran.",withEmptyAction?"Input pelanggaran":null,"app.openInput()");
+  return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tanggal</th><th>Nama</th><th>Pelanggaran</th><th>Level</th><th>Status</th><th style="text-align:center">Tindakan</th></tr></thead><tbody>${violationRows(rows)}</tbody></table></div>`;
+}
+
+function recentRows(){
+  let rows=[...state.violations].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  if(state.teamFilter!=="all") rows=rows.filter(v=>v.memberId===+state.teamFilter);
+  return rows.slice(0,5);
+}
+
+function renderDashboard(){
+  const V=state.violations, M=state.members, has=V.length>0;
+  const cats=byCat(V); const total=V.length||1;
+  $("#main").innerHTML = `
+  <div class="page-head">
+    <div>
+      <h1>Dashboard</h1>
+      <div class="greet">Selamat pagi, Viky!</div>
+      <div class="sub">Berikut ringkasan pelanggaran tim hari ini.</div>
+    </div>
+    <div class="head-controls">
+      <div class="datebox">📅 ${fmtDateFull(TODAY)}</div>
+      <select class="input" style="width:auto" onchange="app.setTeamFilter(this.value)">
+        <option value="all">Semua Tim</option>
+        ${M.map(m=>`<option value="${m.id}" ${state.teamFilter==String(m.id)?"selected":""}>${esc(m.name)}</option>`).join("")}
+      </select>
+      <button class="btn btn-primary" onclick="app.openInput()">＋ Input</button>
+    </div>
+  </div>
+  ${statCards()}
+  <div class="grid g-32" style="margin-bottom:20px">
+    <div class="card card-p">
+      <div class="card-title">Tren Pelanggaran <small>(6 Bulan Terakhir)</small></div>
+      ${has?`<div class="chart-box" style="height:225px"><canvas id="c-trend"></canvas></div>`:emptyState("Belum ada data pelanggaran. Grafik tren akan muncul setelah data pertama diinput.","Input pelanggaran","app.openInput()")}
+    </div>
+    <div class="card card-p">
+      <div class="card-title">Jenis Pelanggaran Terbanyak</div>
+      ${has?`<div style="display:flex;align-items:center;gap:16px">
+        <div class="chart-box" style="width:45%;height:185px;flex-shrink:0"><canvas id="c-donut"></canvas></div>
+        <div style="flex:1;min-width:0">${cats.map(c=>`<div class="legend-row"><div class="lg"><span class="sw" style="background:${catColor(c.name)}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.name)}">${esc(catShort(c.name))}</span></div><b>${c.value} (${Math.round(c.value/total*100)}%)</b></div>`).join("")}</div>
+      </div>`:emptyState("Distribusi jenis pelanggaran akan tampil di sini.")}
+    </div>
+  </div>
+  <div class="card card-p" style="margin-bottom:20px">
+    <div class="card-title">Pelanggaran Terbaru</div>
+    <div id="recent-table">${violationTable(recentRows())}</div>
+    ${has?`<div style="text-align:center;margin-top:12px"><button class="link" onclick="app.nav('data')">Lihat Semua Data →</button></div>`:""}
+  </div>
+  <div class="card card-p">
+    <div class="card-title">Ringkasan Kinerja Tim (YTD)</div>
+    ${M.length===0?emptyState("Belum ada anggota tim. Tambahkan anggota untuk mulai monitoring.","Tambah anggota","app.nav('members')"):
+    `<div class="grid g-5">
+      ${M.slice(0,4).map(m=>{
+        const c=V.filter(v=>v.memberId===m.id).length; const g=grade(c);
+        return `<button class="member-card" onclick="app.goReport(${m.id})">${avatar(m,"av-lg")}<div class="mc-name">${esc(m.name)}</div><div class="mc-count">${c} Pelanggaran</div><div class="progress"><div class="${g.bar}" style="width:${g.pct}%"></div></div><div class="mc-grade ${g.cls}">${g.label}</div></button>`;
+      }).join("")}
+      <button class="member-card" onclick="app.nav('penilaian')" style="justify-content:center;color:var(--muted)"><div class="avatar av-lg" style="background:var(--indigo-l);color:var(--indigo)">👥</div><div style="font-size:13px;font-weight:500">Lihat Semua →</div></button>
+    </div>`}
+  </div>`;
+  if(has){
+    const tr=trendOf(V);
+    lineChart("c-trend",tr.map(t=>t.label),tr.map(t=>t.n));
+    doughnutChart("c-donut",cats);
+  }
+}
+
+/* ---------------- SEMUA DATA ---------------- */
+function filteredRows(){
+  const f=state.filter;
+  return state.violations
+    .filter(v=>f.member==="all"||v.memberId===+f.member)
+    .filter(v=>f.status==="all"||v.status===f.status)
+    .filter(v=>f.cat==="all"||v.category===f.cat)
+    .filter(v=>!f.q||v.description.toLowerCase().includes(f.q.toLowerCase())||v.sub.toLowerCase().includes(f.q.toLowerCase())||((memberById(v.memberId)||{name:""}).name.toLowerCase().includes(f.q.toLowerCase())))
+    .sort((a,b)=>b.date.localeCompare(a.date));
+}
+function renderData(){
+  const rows=filteredRows(); const f=state.filter;
+  $("#main").innerHTML = `
+  <div class="page-head">
+    <div><h1 style="font-size:22px">Semua Data Pelanggaran</h1><div class="sub" id="data-count">${rows.length} data ditampilkan</div></div>
+    <div class="head-controls">
+      <button class="btn btn-outline" onclick="app.exportAll()" ${state.violations.length?"":"disabled"}>⬇ Export</button>
+      <button class="btn btn-primary" onclick="app.openInput()">＋ Input Pelanggaran</button>
+    </div>
+  </div>
+  <div class="card card-p">
+    <div class="grid g-4" style="margin-bottom:16px">
+      <input class="input" placeholder="Cari sub / deskripsi / nama..." value="${esc(f.q)}" oninput="app.setFilter('q',this.value)">
+      <select class="input" onchange="app.setFilter('member',this.value)">
+        <option value="all">Semua Anggota</option>
+        ${state.members.map(m=>`<option value="${m.id}" ${f.member==String(m.id)?"selected":""}>${esc(m.name)}</option>`).join("")}
+      </select>
+      <select class="input" onchange="app.setFilter('cat',this.value)">
+        <option value="all">Semua Jenis</option>
+        ${state.catalog.map(c=>`<option ${f.cat===c.name?"selected":""}>${esc(c.name)}</option>`).join("")}
+      </select>
+      <select class="input" onchange="app.setFilter('status',this.value)">
+        <option value="all">Semua Status</option>
+        ${STATUSES.map(s=>`<option ${f.status===s?"selected":""}>${s}</option>`).join("")}
+      </select>
+    </div>
+    <div id="data-table">${violationTable(rows)}</div>
+  </div>`;
+}
+
+/* ---------------- TRACKING ---------------- */
+function renderTracking(){
+  const V=state.violations;
+  $("#main").innerHTML = `
+  <div class="page-head"><div><h1 style="font-size:22px">Tracking Perbaikan</h1><div class="sub">Pantau progres perbaikan sampai selesai. Klik kartu untuk update status.</div></div></div>
+  ${!V.length?`<div class="card">${emptyState("Belum ada data pelanggaran untuk ditracking.","Input pelanggaran","app.openInput()")}</div>`:
+  `<div class="grid g-3">
+    ${STATUSES.map(s=>{
+      const items=V.filter(v=>v.status===s).sort((a,b)=>b.date.localeCompare(a.date));
+      const kh=s==="Selesai"?"kh-green":s==="Dalam Perbaikan"?"kh-amber":"kh-rose";
+      return `<div>
+        <div class="kanban-head ${kh}"><span>${s}</span><span>${items.length}</span></div>
+        ${items.slice(0,8).map(v=>{const m=memberById(v.memberId);return `<button class="kanban-card" onclick="app.viewDetail(${v.id})">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">${m?avatar(m,"av-xs"):""}<span style="font-size:12.5px;font-weight:600">${esc(m?m.name:"-")}</span><span style="margin-left:auto">${levelBadge(v.level)}</span></div>
+          <div style="font-size:12.5px;font-weight:500;color:#475569">${esc(v.sub)}</div>
+          <div style="font-size:11.5px;color:var(--muted)">${esc(catShort(v.category))}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:6px">${fmtDate(v.date)}${v.fixAction?" · "+esc(v.fixAction):""}</div>
+        </button>`;}).join("")}
+        ${items.length===0?`<div style="text-align:center;font-size:12px;color:var(--faint);padding:16px">Kosong</div>`:""}
+        ${items.length>8?`<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px">+${items.length-8} lainnya</div>`:""}
+      </div>`;
+    }).join("")}
+  </div>`}`;
+}
+
+/* ---------------- REPORT (tab samping) ---------------- */
+function renderReport(){
+  const M=state.members, V=state.violations;
+  const noMembers=M.length===0, noData=V.length===0;
+  const tabs=[["ringkasan","Ringkasan"],["trend","Trend"],["anggota","Per Anggota"],["jenis","Per Jenis"],["periode","Periode"]];
+  $("#main").innerHTML = `
+  <div class="card" style="max-width:980px">
+    <div class="report-head">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="iconbtn" onclick="app.nav('dashboard')">←</button>
+        <h2>Report &amp; Analisis</h2>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="app.exportReport()" ${noData?"disabled":""}>⬇ Export</button>
+    </div>
+    <div class="report-body">
+      <div class="side-tabs">
+        ${tabs.map(([k,l])=>`<button class="side-tab ${state.reportTab===k?"active":""}" onclick="app.setReportTab('${k}')"><span>${l}</span>${state.reportTab===k?"<span>›</span>":""}</button>`).join("")}
+      </div>
+      <div class="report-content" id="report-content">
+        ${noMembers?emptyState("Belum ada anggota tim. Tambahkan anggota terlebih dahulu untuk melihat report.","Tambah anggota","app.nav('members')"):reportTabContent()}
+      </div>
+    </div>
+  </div>`;
+  if(!noMembers) drawReportCharts();
+}
+
+function reportTabContent(){
+  const t=state.reportTab, V=state.violations;
+  const noData=V.length===0;
+  if(t==="anggota") return reportPerAnggota();
+  if(t==="ringkasan") return noData?emptyState("Ringkasan tim akan muncul setelah ada data pelanggaran.","Input pelanggaran","app.openInput()"):reportRingkasan();
+  if(t==="trend") return noData?emptyState("Grafik trend akan muncul setelah ada data pelanggaran.","Input pelanggaran","app.openInput()"):`<div class="card card-p" style="box-shadow:none"><div class="card-title" style="font-size:13.5px">Trend Pelanggaran Tim (YTD)</div><div class="chart-box" style="height:240px"><canvas id="c-team-trend"></canvas></div></div>`;
+  if(t==="jenis") return noData?emptyState("Distribusi per jenis akan muncul setelah ada data pelanggaran.","Input pelanggaran","app.openInput()"):reportPerJenis();
+  if(t==="periode") return reportPeriode();
+  return "";
+}
+
+function reportPerAnggota(){
+  const M=state.members;
+  const m = memberById(state.reportMember) || M[0];
+  if(m) state.reportMember=m.id;
+  const list = m? state.violations.filter(v=>v.memberId===m.id):[];
+  const selHtml = `<div class="grid g-2" style="width:100%">
+    <div><label class="label">Pilih Anggota</label>
+      <select class="input" onchange="app.setReportMember(this.value)">${M.map(mm=>`<option value="${mm.id}" ${m&&mm.id===m.id?"selected":""}>${esc(mm.name)}</option>`).join("")}</select></div>
+    <div><label class="label">Periode</label>
+      <select class="input"><option>Year to Date</option><option>3 Bulan Terakhir</option><option>Bulan Ini</option></select></div>
+  </div>`;
+  if(!list.length) return selHtml + emptyState(`Belum ada data pelanggaran untuk ${m?m.name:"anggota ini"}.`,"Input pelanggaran","app.openInput()");
+
+  const g=grade(list.length);
+  const open=list.filter(v=>v.status==="Belum Diperbaiki").length;
+  const done=list.filter(v=>v.status==="Selesai").length;
+  const cats=byCat(list), subs=bySub(list);
+  const topCat=cats[0], topSub=subs[0];
+  const repeated=subs.filter(s=>s.value>=2);
+  const maxCat=cats.length?cats[0].value:1;
+  const tr=trendOf(list);
+  const history=list.filter(v=>v.status!=="Belum Diperbaiki"||v.fixAction).sort((a,b)=>b.date.localeCompare(a.date));
+
+  const recs=[];
+  cats.slice(0,2).forEach(c=>(CAT_RECS[c.name]||CAT_RECS[OTHER]).forEach(r=>recs.push({cat:c.name,text:r})));
+  repeated.slice(0,2).forEach(s=>recs.push({cat:s.category,text:`"${s.sub}" terulang ${s.value}x — lakukan root cause analysis dan tetapkan preventive action dengan target waktu jelas.`}));
+  if(open>0) recs.push({cat:"Tindak lanjut",text:`${open} pelanggaran masih terbuka — jadwalkan sesi 1-on-1 minggu ini untuk menutup semua item.`});
+
+  const goods=[];
+  if(done>0) goods.push(`${done} dari ${list.length} pelanggaran selesai diperbaiki (${Math.round(done/list.length*100)}%).`);
+  if(tr[6].n<=tr[5].n) goods.push(`Tren stabil/membaik: ${tr[5].n} (${tr[5].label}) → ${tr[6].n} (${tr[6].label} berjalan).`);
+  if(cats.length>0&&cats.length<4) goods.push(`Pelanggaran terkonsentrasi di ${cats.length} jenis — area lain terjaga baik.`);
+  if(!goods.length) goods.push("Data masih berjalan — teruskan pencatatan konsisten.");
+  const bads=[];
+  if(topCat) bads.push(`Jenis dominan: ${topCat.name} (${topCat.value}x) — fokus coaching di area ini.`);
+  if(repeated.length) bads.push(`${repeated.length} sub complaint terulang ≥ 2x: ${repeated.slice(0,2).map(s=>`"${s.sub}"`).join(", ")}${repeated.length>2?", dll.":"."}`);
+  bads.push(open>0?`${open} pelanggaran belum ditindaklanjuti — perlu action segera.`:"Tidak ada pelanggaran terbuka. Pertahankan.");
+
+  const badge = g.label==="Baik"?"b-green":g.label==="Cukup Baik"?"b-amber":"b-rose";
+  return selHtml + `
+  <div class="grid g-4">
+    <div class="card" style="box-shadow:none;background:#f8fafc;padding:16px;display:flex;align-items:center;gap:12px">
+      ${avatar(m,"av-md")}
+      <div style="min-width:0"><div style="font-weight:600;font-size:13.5px">${esc(m.name)}</div><div style="font-size:11.5px;color:var(--muted)">${esc(m.role)}</div><span class="badge ${badge}" style="margin-top:4px;font-size:11px;padding:2px 8px">${g.label}</span></div>
+    </div>
+    <div class="stat t-indigo" style="padding:16px"><div style="font-size:12px;color:#64748b;margin-bottom:6px">Total Pelanggaran</div><div style="font-size:26px;font-weight:700">${list.length}</div></div>
+    <div class="stat t-rose" style="padding:16px"><div style="font-size:12px;color:#64748b;margin-bottom:6px">Belum Diperbaiki</div><div style="font-size:26px;font-weight:700">${open}</div></div>
+    <div class="stat t-green" style="padding:16px"><div style="font-size:12px;color:#64748b;margin-bottom:6px">Selesai Diperbaiki</div><div style="font-size:26px;font-weight:700">${done}</div></div>
+  </div>
+
+  <div class="panel pn-indigo">
+    <h4>🎯 Pelanggaran Paling Sering Terjadi</h4>
+    <div class="grid g-2">
+      <div class="mini-card"><div class="k">Jenis dominan</div><div class="v">${esc(topCat.name)}</div><div class="n">${topCat.value}x (${Math.round(topCat.value/list.length*100)}% dari total)</div></div>
+      <div class="mini-card"><div class="k">Sub complaint tersering</div><div class="v">${esc(topSub.sub)}</div><div class="n">${topSub.value}x · ${esc(catShort(topSub.category))}</div></div>
+    </div>
+  </div>
+
+  <div class="grid g-2">
+    <div class="card card-p" style="box-shadow:none">
+      <div class="card-title" style="font-size:13.5px;margin-bottom:12px">Trend Pelanggaran</div>
+      <div class="chart-box" style="height:175px"><canvas id="c-member-trend"></canvas></div>
+    </div>
+    <div class="card card-p" style="box-shadow:none">
+      <div class="card-title" style="font-size:13.5px">Jenis Complaint</div>
+      ${cats.map(c=>`<div class="hbar-row"><span class="hbar-label" title="${esc(c.name)}">${esc(catShort(c.name))}</span><div class="hbar-track"><div style="width:${c.value/maxCat*100}%;background:${catColor(c.name)}"></div></div><span class="hbar-val">${c.value}</span></div>`).join("")}
+    </div>
+  </div>
+
+  <div class="card card-p" style="box-shadow:none">
+    <div class="card-title" style="font-size:13.5px">Rincian Sub Complaint</div>
+    <div class="grid g-2" style="gap:4px 24px">
+      ${subs.map(s=>`<div class="sub-row"><div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.sub)} <span class="cat">· ${esc(catShort(s.category))}</span></div><span class="cnt ${s.value>=2?"hot":""}">${s.value}x</span></div>`).join("")}
+    </div>
+    ${repeated.length?`<div style="font-size:11.5px;color:#fb7185;margin-top:10px">Merah = terulang ≥ 2x, prioritas perbaikan</div>`:""}
+  </div>
+
+  <div>
+    <div class="card-title" style="font-size:13.5px">Riwayat Perbaikan</div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tanggal</th><th>Pelanggaran</th><th>Tindakan Perbaikan</th><th>Status</th></tr></thead><tbody>
+      ${history.length?history.map(v=>`<tr class="clickable" onclick="app.viewDetail(${v.id})"><td class="date">${fmtDate(v.date)}</td><td>${esc(v.sub)}</td><td style="color:#475569">${v.fixAction?esc(v.fixAction):'<span style="color:var(--faint)">—</span>'}</td><td>${statusBadge(v.status)}</td></tr>`).join(""):`<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">Belum ada riwayat perbaikan.</td></tr>`}
+    </tbody></table></div>
+  </div>
+
+  <div class="grid g-2">
+    <div class="panel pn-green"><h4>✔ Yang Sudah Bagus</h4><ul>${goods.map(x=>`<li>• ${esc(x)}</li>`).join("")}</ul></div>
+    <div class="panel pn-rose"><h4>⚠ Yang Perlu Diperbaiki</h4><ul>${bads.map(x=>`<li>• ${esc(x)}</li>`).join("")}</ul></div>
+  </div>
+
+  <div class="panel pn-amber">
+    <h4>💡 Rekomendasi &amp; Suggestion Perbaikan</h4>
+    ${recs.map((r,i)=>`<div class="rec-item"><span class="num">${i+1}.</span><div>${esc(r.text)}<span class="area">Area: ${esc(r.cat)}</span></div></div>`).join("")}
+  </div>`;
+}
+
+function reportRingkasan(){
+  const M=state.members, V=state.violations;
+  const cats=byCat(V), subs=bySub(V);
+  return `
+  <div class="grid g-4">
+    ${M.slice(0,4).map(m=>{const c=V.filter(v=>v.memberId===m.id).length;const g=grade(c);
+      return `<button class="member-card" onclick="app.goReportTab(${m.id})">${avatar(m,"av-md")}<div class="mc-name">${esc(m.name)}</div><div class="mc-count">${c} Pelanggaran</div><div class="mc-grade ${g.cls}">${g.label}</div></button>`;}).join("")}
+  </div>
+  <div class="panel pn-indigo">
+    <h4>🎯 Pelanggaran Paling Sering (Tim)</h4>
+    <div class="grid g-2">
+      <div class="mini-card"><div class="k">Jenis dominan</div><div class="v">${esc(cats[0].name)}</div><div class="n">${cats[0].value}x</div></div>
+      <div class="mini-card"><div class="k">Sub complaint tersering</div><div class="v">${esc(subs[0].sub)}</div><div class="n">${subs[0].value}x · ${esc(catShort(subs[0].category))}</div></div>
+    </div>
+  </div>
+  <div class="panel pn-amber">
+    <h4>💡 Rekomendasi Prioritas Tim</h4>
+    ${cats.slice(0,2).map((c,i)=>{const r=(CAT_RECS[c.name]||CAT_RECS[OTHER])[0];return `<div class="rec-item"><span class="num">${i+1}.</span><div>${esc(r)}<span class="area">Area: ${esc(c.name)}</span></div></div>`;}).join("")}
+  </div>`;
+}
+
+function reportPerJenis(){
+  const V=state.violations;
+  const cats=byCat(V), subs=bySub(V);
+  const max=cats[0].value;
+  return `
+  <div class="card card-p" style="box-shadow:none">
+    <div class="card-title" style="font-size:13.5px">Distribusi per Jenis Complaint</div>
+    ${cats.map(c=>`<div class="hbar-row"><span class="hbar-label" style="width:130px" title="${esc(c.name)}">${esc(catShort(c.name))}</span><div class="hbar-track"><div style="width:${c.value/max*100}%;background:${catColor(c.name)}"></div></div><span class="hbar-val">${c.value}</span></div>`).join("")}
+  </div>
+  <div class="card card-p" style="box-shadow:none">
+    <div class="card-title" style="font-size:13.5px">Top 10 Sub Complaint (Tim)</div>
+    ${subs.slice(0,10).map((s,i)=>`<div class="sub-row"><div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="color:var(--faint);font-weight:600;width:20px">${i+1}.</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.sub)}</span><span class="dot" style="background:${catColor(s.category)}" title="${esc(s.category)}"></span></div><span class="cnt">${s.value}x</span></div>`).join("")}
+  </div>`;
+}
+
+function reportPeriode(){
+  const r=state.range;
+  const rows=state.violations.filter(v=>v.date>=r.from&&v.date<=r.to).sort((a,b)=>b.date.localeCompare(a.date));
+  return `
+  <div class="grid g-2" style="max-width:420px">
+    <div><label class="label">Dari</label><input type="date" class="input" value="${r.from}" onchange="app.setRange('from',this.value)"></div>
+    <div><label class="label">Sampai</label><input type="date" class="input" value="${r.to}" onchange="app.setRange('to',this.value)"></div>
+  </div>
+  <div class="sub">${rows.length} data pada periode terpilih</div>
+  <div id="periode-table">${violationTable(rows)}</div>`;
+}
+
+function drawReportCharts(){
+  if(state.reportTab==="anggota"){
+    const m=memberById(state.reportMember)||state.members[0];
+    if(!m) return;
+    const list=state.violations.filter(v=>v.memberId===m.id);
+    if(list.length){ const tr=trendOf(list); barChart("c-member-trend",tr.map(t=>t.label),tr.map(t=>t.n)); }
+  }
+  if(state.reportTab==="trend"&&state.violations.length){
+    const tr=trendOf(state.violations); lineChart("c-team-trend",tr.map(t=>t.label),tr.map(t=>t.n));
+  }
+}
+
+/* ---------------- ANALISIS ---------------- */
+function renderAnalisis(){
+  const V=state.violations;
+  const cats=byCat(V); const total=V.length||1;
+  $("#main").innerHTML = `
+  <div class="page-head"><div><h1 style="font-size:22px">Analisis</h1><div class="sub">Trend &amp; pola pelanggaran seluruh tim (YTD)</div></div></div>
+  ${!V.length?`<div class="card">${emptyState("Analisis trend & pola akan muncul setelah ada data pelanggaran.","Input pelanggaran","app.openInput()")}</div>`:`
+  <div class="grid g-2" style="margin-bottom:16px">
+    <div class="card card-p"><div class="card-title">Tren Bulanan</div><div class="chart-box" style="height:230px"><canvas id="c-analisis-bar"></canvas></div></div>
+    <div class="card card-p"><div class="card-title">Distribusi per Jenis Complaint</div>
+      ${cats.map(c=>`<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px"><span style="color:#64748b">${esc(c.name)}</span><b>${c.value} (${Math.round(c.value/total*100)}%)</b></div><div class="hbar-track" style="height:8px"><div style="width:${Math.round(c.value/total*100)}%;background:${catColor(c.name)}"></div></div></div>`).join("")}
+    </div>
+  </div>
+  <div class="card card-p">
+    <div class="card-title">Pola per Anggota</div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Anggota</th>${state.catalog.map(c=>`<th style="white-space:nowrap">${esc(catShort(c.name))}</th>`).join("")}<th>Total</th></tr></thead><tbody>
+      ${state.members.map(m=>{const list=V.filter(v=>v.memberId===m.id);
+        return `<tr><td><div style="display:flex;align-items:center;gap:8px">${avatar(m,"av-sm")}<span class="name">${esc(m.name)}</span></div></td>${state.catalog.map(c=>{const n=list.filter(v=>v.category===c.name).length;return `<td>${n||'<span style="color:var(--faint)">—</span>'}</td>`;}).join("")}<td style="font-weight:700">${list.length}</td></tr>`;}).join("")}
+    </tbody></table></div>
+  </div>`}`;
+  if(V.length){ const tr=trendOf(V); barChart("c-analisis-bar",tr.map(t=>t.label),tr.map(t=>t.n)); }
+}
+
+/* ---------------- PENILAIAN ---------------- */
+function renderPenilaian(){
+  const M=state.members, V=state.violations;
+  $("#main").innerHTML = `
+  <div class="page-head"><div><h1 style="font-size:22px">Penilaian</h1><div class="sub">Ringkasan penilaian anggota berdasarkan catatan pelanggaran &amp; perbaikan (YTD)</div></div></div>
+  ${M.length===0?`<div class="card">${emptyState("Belum ada anggota tim untuk dinilai.","Tambah anggota","app.nav('members')")}</div>`:`
+  <div class="card" style="margin-bottom:16px">
+    ${M.map((m,i)=>{const list=V.filter(v=>v.memberId===m.id);const g=grade(list.length);const done=list.filter(v=>v.status==="Selesai").length;
+      return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:16px;${i>0?"border-top:1px solid #f6f7fb":""}">
+        ${avatar(m,"av-md")}
+        <div style="min-width:150px"><div style="font-weight:600;font-size:14px">${esc(m.name)}</div><div style="font-size:12px;color:var(--muted)">${esc(m.role)}</div></div>
+        <div style="flex:1;min-width:140px">
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:4px"><span>${list.length} pelanggaran · ${done} selesai diperbaiki</span><span class="${g.cls}" style="font-weight:600">${g.label}</span></div>
+          <div class="progress" style="height:8px"><div class="${g.bar}" style="width:${g.pct}%"></div></div>
+        </div>
+        <button class="link" onclick="app.goReport(${m.id})">Lihat Report ›</button>
+      </div>`;}).join("")}
+  </div>
+  <div class="card" style="padding:16px"><div style="font-size:12.5px;color:var(--muted)">Skala penilaian: <span class="g-green" style="font-weight:500">Baik</span> ≤ 4 pelanggaran · <span class="g-amber" style="font-weight:500">Cukup Baik</span> 5–9 · <span class="g-rose" style="font-weight:500">Perlu Perbaikan</span> ≥ 10 (YTD)</div></div>`}`;
+}
+
+/* ---------------- JENIS & SUB ---------------- */
+function renderJenis(){
+  $("#main").innerHTML = `
+  <div class="page-head"><div><h1 style="font-size:22px">Jenis &amp; Sub Complaint</h1><div class="sub">Kelola kategori pelanggaran dan sub complaint yang muncul di form input</div></div></div>
+  <div style="max-width:760px">
+    ${state.catalog.map((c,ci)=>`
+    <div class="card" style="margin-bottom:12px">
+      <button class="cat-item" onclick="app.toggleCat(${ci})">
+        <span class="dot" style="width:10px;height:10px;background:${catColor(c.name)}"></span>
+        <span style="flex:1;font-weight:600;font-size:14px">${esc(c.name)}</span>
+        <span style="font-size:12px;color:var(--muted)">${c.name===OTHER?"input manual":c.subs.length+" sub"}</span>
+        <span style="color:var(--muted);font-size:11px">${state.openCat===ci?"▴":"▾"}</span>
+      </button>
+      ${state.openCat===ci?(c.name===OTHER?
+        `<div style="padding:0 20px 16px;border-top:1px solid #f6f7fb;padding-top:12px;font-size:13px;color:var(--muted)">Kategori "Lainnya" tidak memiliki daftar sub — saat dipilih di form input, pengguna wajib mengetik pelanggaran secara manual.</div>`:
+        `<div style="padding:0 20px 16px;border-top:1px solid #f6f7fb;padding-top:8px">
+          ${c.subs.map((s,si)=>`<div class="cat-sub-row"><span>${esc(s)}</span><button class="iconbtn danger" onclick="app.removeSub(${ci},${si})" title="Hapus">🗑</button></div>`).join("")}
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <input class="input" id="new-sub-${ci}" placeholder="Tambah sub complaint baru...">
+            <button class="btn btn-primary btn-sm" style="white-space:nowrap" onclick="app.addSub(${ci})">＋ Tambah</button>
+          </div>
+        </div>`):""}
+    </div>`).join("")}
+    <div style="display:flex;gap:8px">
+      <input class="input" id="new-cat" placeholder="Tambah jenis complaint baru, contoh: Compliance & Legal">
+      <button class="btn btn-primary" style="white-space:nowrap" onclick="app.addCat()">＋ Tambah Jenis</button>
+    </div>
+  </div>`;
+}
+
+/* ---------------- ANGGOTA ---------------- */
+function renderMembers(){
+  const M=state.members, V=state.violations;
+  $("#main").innerHTML = `
+  <div class="page-head">
+    <div><h1 style="font-size:22px">Anggota Tim</h1><div class="sub">${M.length} anggota aktif</div></div>
+    <button class="btn btn-primary" onclick="app.openMemberForm()">＋ Tambah Anggota</button>
+  </div>
+  <div class="card" style="max-width:760px">
+    ${M.length===0?emptyState('Belum ada anggota tim. Klik "Tambah Anggota" untuk mulai.'):
+    M.map((m,i)=>{const list=V.filter(v=>v.memberId===m.id);const g=grade(list.length);
+      return `<div style="display:flex;align-items:center;gap:16px;padding:16px;${i>0?"border-top:1px solid #f6f7fb":""}">
+        ${avatar(m,"av-md")}
+        <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">${esc(m.name)}</div><div style="font-size:12px;color:var(--muted)">${esc(m.role)}</div></div>
+        <div style="text-align:right"><div style="font-size:13px;font-weight:600">${list.length} pelanggaran</div><div class="${g.cls}" style="font-size:12px;font-weight:500">${g.label}</div></div>
+        <button class="iconbtn" onclick="app.openMemberForm(${m.id})" title="Edit">✏</button>
+        <button class="iconbtn danger" onclick="app.deleteMember(${m.id})" title="Hapus">🗑</button>
+      </div>`;}).join("")}
+  </div>`;
+}
+
+/* ============================================================
+   MODALS
+   ============================================================ */
+function modal(title,body){
+  $("#modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)app.closeModal()">
+    <div class="modal"><div class="modal-head"><h3>${esc(title)}</h3><button class="iconbtn" onclick="app.closeModal()">✕</button></div>
+    <div class="modal-body">${body}</div></div></div>`;
+}
+
+function inputModal(){
+  const M=state.members;
+  modal("Input Pelanggaran Harian",`
+  <div class="grid g-2 field" style="gap:16px">
+    <div><label class="label">Tanggal <span class="req">*</span></label><input type="date" class="input" id="f-date" value="${TODAY}"></div>
+    <div><label class="label">Nama Anggota <span class="req">*</span></label>
+      <select class="input" id="f-member"><option value="">Pilih Anggota</option>${M.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></div>
+  </div>
+  <div class="field"><label class="label">Jenis Complaint <span class="req">*</span></label>
+    <select class="input" id="f-cat" onchange="app.onCatChange()"><option value="">Pilih Jenis Complaint</option>${state.catalog.map(c=>`<option>${esc(c.name)}</option>`).join("")}</select></div>
+  <div class="field" id="f-sub-wrap" style="display:none"><label class="label">Sub Complaint <span class="req">*</span></label>
+    <select class="input" id="f-sub" onchange="app.onSubChange()"></select></div>
+  <div class="field" id="f-custom-wrap" style="display:none"><label class="label" id="f-custom-label">Tulis Pelanggaran (Lainnya) <span class="req">*</span></label>
+    <input class="input" id="f-custom" placeholder="Ketik pelanggaran secara spesifik..."></div>
+  <div class="field"><label class="label">Level <span class="req">*</span></label>
+    <div class="level-group">
+      <label class="level-opt"><input type="radio" name="f-level" value="Rendah"><span class="dot dot-g"></span>Rendah</label>
+      <label class="level-opt"><input type="radio" name="f-level" value="Sedang"><span class="dot dot-a"></span>Sedang</label>
+      <label class="level-opt"><input type="radio" name="f-level" value="Tinggi"><span class="dot dot-r"></span>Tinggi</label>
+    </div></div>
+  <div class="field"><label class="label">Deskripsi <span class="req">*</span></label><textarea class="input" id="f-desc" rows="3" placeholder="Jelaskan detail pelanggaran..."></textarea></div>
+  <div class="field"><label class="label">Dampak</label><textarea class="input" id="f-impact" rows="2" placeholder="Apa dampaknya terhadap pekerjaan/tim?"></textarea></div>
+  <div class="field"><label class="label">Tindakan Awal</label><textarea class="input" id="f-initial" rows="2" placeholder="Tindakan apa yang sudah dilakukan?"></textarea></div>
+  <div class="field"><label class="label">Catatan Tambahan</label><input class="input" id="f-notes" placeholder="Catatan tambahan (opsional)"></div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="app.closeModal()">Batal</button>
+    <button class="btn btn-primary" id="f-save" onclick="app.saveViolation()">Simpan</button>
+  </div>`);
+}
+
+function detailModal(id){
+  const v=state.violations.find(x=>x.id===id); if(!v) return;
+  const m=memberById(v.memberId);
+  modal("Detail Pelanggaran",`
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+    ${m?avatar(m,"av-md"):""}
+    <div style="flex:1"><div style="font-weight:600;font-size:14px">${esc(m?m.name:"-")}</div><div style="font-size:12px;color:var(--muted)">${esc(m?m.role:"")} · ${fmtDate(v.date)}</div></div>
+    ${levelBadge(v.level)}
+  </div>
+  <div class="detail-box">
+    <div><span class="k">Jenis:</span> <b>${esc(v.category)}</b></div>
+    <div><span class="k">Sub:</span> <b>${esc(v.sub)}</b></div>
+    <div><span class="k">Deskripsi:</span> ${esc(v.description)}</div>
+    ${v.impact?`<div><span class="k">Dampak:</span> ${esc(v.impact)}</div>`:""}
+    ${v.initialAction?`<div><span class="k">Tindakan awal:</span> ${esc(v.initialAction)}</div>`:""}
+    ${v.notes?`<div><span class="k">Catatan:</span> ${esc(v.notes)}</div>`:""}
+  </div>
+  <div class="field"><label class="label">Status Perbaikan</label>
+    <select class="input" id="d-status">${STATUSES.map(s=>`<option ${v.status===s?"selected":""}>${s}</option>`).join("")}</select></div>
+  <div class="field"><label class="label">Tindakan Perbaikan</label>
+    <textarea class="input" id="d-fix" rows="2" placeholder="Contoh: Coaching & reminder schedule">${esc(v.fixAction||"")}</textarea></div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="app.closeModal()">Tutup</button>
+    <button class="btn btn-primary" onclick="app.updateViolation(${v.id})">Update</button>
+  </div>`);
+}
+
+function memberModal(id){
+  const m=id?memberById(id):null;
+  modal(m?"Edit Anggota":"Tambah Anggota Tim",`
+  <div class="field"><label class="label">Nama Lengkap <span class="req">*</span></label><input class="input" id="m-name" value="${m?esc(m.name):""}" placeholder="Nama anggota"></div>
+  <div class="field"><label class="label">Jabatan / Role <span class="req">*</span></label><input class="input" id="m-role" value="${m?esc(m.role):""}" placeholder="Contoh: Personal Assistant"></div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="app.closeModal()">Batal</button>
+    <button class="btn btn-primary" onclick="app.saveMember(${m?m.id:0})">Simpan</button>
+  </div>`);
+}
+
+/* ============================================================
+   ACTIONS
+   ============================================================ */
+window.app = {
+  nav(p){ state.page=p; render(); window.scrollTo(0,0); },
+  toggleGroup(g){ state.groups[g]=!state.groups[g]; renderNav(); },
+  closeModal(){ $("#modal-root").innerHTML=""; renderNav(); },
+
+  openInput(){
+    if(state.members.length===0){ toast("Tambahkan anggota tim dulu di Master Data"); state.page="members"; render(); return; }
+    inputModal(); renderNav();
+  },
+  onCatChange(){
+    const cat=$("#f-cat").value;
+    const c=state.catalog.find(x=>x.name===cat);
+    const subWrap=$("#f-sub-wrap"), customWrap=$("#f-custom-wrap");
+    if(!cat){ subWrap.style.display="none"; customWrap.style.display="none"; return; }
+    if(cat===OTHER){
+      subWrap.style.display="none";
+      $("#f-custom-label").innerHTML='Tulis Pelanggaran (Lainnya) <span class="req">*</span>';
+      customWrap.style.display="block";
+    } else {
+      $("#f-sub").innerHTML = `<option value="">Pilih Sub Complaint</option>` + c.subs.map(s=>`<option>${esc(s)}</option>`).join("") + `<option value="${OTHER}">Lainnya (ketik manual)</option>`;
+      subWrap.style.display="block";
+      customWrap.style.display="none";
+    }
+  },
+  onSubChange(){
+    const isOther=$("#f-sub").value===OTHER;
+    $("#f-custom-label").innerHTML='Tulis Sub Complaint (Lainnya) <span class="req">*</span>';
+    $("#f-custom-wrap").style.display=isOther?"block":"none";
+  },
+  async saveViolation(){
+    const date=$("#f-date").value, memberId=+$("#f-member").value, category=$("#f-cat").value;
+    const level=(document.querySelector('input[name="f-level"]:checked')||{}).value||"";
+    const desc=$("#f-desc").value.trim();
+    let sub="";
+    if(category===OTHER) sub=$("#f-custom").value.trim();
+    else { sub=$("#f-sub").value; if(sub===OTHER) sub=$("#f-custom").value.trim(); }
+    if(!date||!memberId||!category||!sub||!level||!desc){ toast("Lengkapi semua field wajib (*)"); return; }
+    const rec={date,memberId,category,sub,level,status:"Belum Diperbaiki",description:desc,
+      impact:$("#f-impact").value.trim(),initialAction:$("#f-initial").value.trim(),notes:$("#f-notes").value.trim(),fixAction:"",fixDate:""};
+    const btn=$("#f-save"); if(btn){btn.disabled=true;btn.textContent="Menyimpan...";}
+    if(sb){
+      const {data,error}=await sb.from("violations").insert({date:rec.date,member_id:rec.memberId,category:rec.category,sub:rec.sub,level:rec.level,status:rec.status,description:rec.description,impact:rec.impact,initial_action:rec.initialAction,notes:rec.notes,fix_action:"",fix_date:null}).select().single();
+      if(error){ toast("Gagal menyimpan: "+error.message); if(btn){btn.disabled=false;btn.textContent="Simpan";} return; }
+      state.violations.unshift(vFromDb(data));
+    } else {
+      rec.id=(state.violations.length?Math.max(...state.violations.map(v=>v.id)):0)+1;
+      state.violations.unshift(rec);
+      persistLocal();
+    }
+    this.closeModal(); render(); toast("Pelanggaran berhasil disimpan");
+  },
+  viewDetail(id){ detailModal(id); },
+  async updateViolation(id){
+    const v=state.violations.find(x=>x.id===id); if(!v) return;
+    const status=$("#d-status").value, fixAction=$("#d-fix").value.trim();
+    const fixDate = status==="Selesai"?TODAY:"";
+    if(sb){
+      const {error}=await sb.from("violations").update({status,fix_action:fixAction,fix_date:fixDate||null}).eq("id",id);
+      if(error){ toast("Gagal update: "+error.message); return; }
+    }
+    v.status=status; v.fixAction=fixAction; v.fixDate=fixDate;
+    if(!sb) persistLocal();
+    this.closeModal(); render(); toast("Data berhasil diperbarui");
+  },
+
+  openMemberForm(id){ memberModal(id||0); },
+  async saveMember(id){
+    const name=$("#m-name").value.trim(), role=$("#m-role").value.trim();
+    if(!name||!role){ toast("Nama dan jabatan wajib diisi"); return; }
+    if(id){
+      if(sb){ const {error}=await sb.from("members").update({name,role}).eq("id",id); if(error){ toast("Gagal: "+error.message); return; } }
+      const m=memberById(id); if(m){ m.name=name; m.role=role; }
+      toast("Anggota berhasil diperbarui");
+    } else {
+      const color=state.members.length%6;
+      if(sb){
+        const {data,error}=await sb.from("members").insert({name,role,color}).select().single();
+        if(error){ toast("Gagal: "+error.message); return; }
+        state.members.push(mFromDb(data));
+      } else {
+        const nid=(state.members.length?Math.max(...state.members.map(m=>m.id)):0)+1;
+        state.members.push({id:nid,name,role,color});
+      }
+      toast("Anggota berhasil ditambahkan");
+    }
+    if(!sb) persistLocal();
+    this.closeModal(); render();
+  },
+  async deleteMember(id){
+    if(state.violations.some(v=>v.memberId===id)){ toast("Tidak bisa dihapus: masih ada data pelanggaran"); return; }
+    if(sb){ const {error}=await sb.from("members").delete().eq("id",id); if(error){ toast("Gagal: "+error.message); return; } }
+    state.members=state.members.filter(m=>m.id!==id);
+    if(!sb) persistLocal();
+    render(); toast("Anggota dihapus");
+  },
+
+  setTeamFilter(v){ state.teamFilter=v; $("#recent-table").innerHTML=violationTable(recentRows()); },
+  setFilter(k,v){ state.filter[k]=v; const rows=filteredRows(); $("#data-table").innerHTML=violationTable(rows); const c=$("#data-count"); if(c)c.textContent=rows.length+" data ditampilkan"; },
+  setRange(k,v){ state.range[k]=v; render(); },
+
+  goReport(id){ state.reportMember=id; state.reportTab="anggota"; state.page="report"; render(); window.scrollTo(0,0); },
+  goReportTab(id){ state.reportMember=id; state.reportTab="anggota"; render(); },
+  setReportTab(t){ state.reportTab=t; render(); },
+  setReportMember(v){ state.reportMember=+v; render(); },
+
+  toggleCat(i){ state.openCat = state.openCat===i? -1 : i; render(); },
+  async addSub(ci){
+    const el=document.getElementById("new-sub-"+ci); const s=el.value.trim(); if(!s) return;
+    const c=state.catalog[ci];
+    if(!c.subs.includes(s)) c.subs.push(s);
+    if(sb){ const {error}=await sb.from("catalog").update({subs:c.subs}).eq("name",c.name); if(error){ toast("Gagal: "+error.message); return; } }
+    else persistLocal();
+    render(); toast("Sub complaint ditambahkan");
+  },
+  async removeSub(ci,si){
+    const c=state.catalog[ci];
+    c.subs.splice(si,1);
+    if(sb){ const {error}=await sb.from("catalog").update({subs:c.subs}).eq("name",c.name); if(error){ toast("Gagal: "+error.message); return; } }
+    else persistLocal();
+    render(); toast("Sub complaint dihapus");
+  },
+  async addCat(){
+    const el=$("#new-cat"); const n=el.value.trim(); if(!n) return;
+    if(state.catalog.find(c=>c.name===n)){ toast("Jenis sudah ada"); return; }
+    if(sb){ const {error}=await sb.from("catalog").insert({name:n,subs:[],sort:state.catalog.length-1}); if(error){ toast("Gagal: "+error.message); return; } }
+    state.catalog.splice(state.catalog.length-1,0,{name:n,subs:[]});
+    if(!sb) persistLocal();
+    render(); toast("Jenis complaint ditambahkan");
+  },
+
+  exportCSV(rows,filename){
+    const header=["Tanggal","Nama","Jenis Complaint","Sub Complaint","Level","Status","Deskripsi","Tindakan Perbaikan","Tanggal Selesai"];
+    const e=(s)=>`"${String(s??"").replace(/"/g,'""')}"`;
+    const body=rows.map(v=>[v.date,(memberById(v.memberId)||{name:"-"}).name,v.category,v.sub,v.level,v.status,v.description,v.fixAction,v.fixDate].map(e).join(","));
+    const csv=[header.join(","),...body].join("\n");
+    const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a"); a.href=url; a.download=filename; a.click();
+    URL.revokeObjectURL(url);
+    toast("Data berhasil diexport (buka di Excel)");
+  },
+  exportAll(){ this.exportCSV(filteredRows(),"pelanggaran-tim.csv"); },
+  exportReport(){
+    if(state.reportTab==="anggota"){
+      const m=memberById(state.reportMember)||state.members[0];
+      if(m){ this.exportCSV(state.violations.filter(v=>v.memberId===m.id),"report-"+m.name.toLowerCase().replace(/\s+/g,"-")+".csv"); return; }
+    }
+    this.exportCSV(state.violations,"report-tim.csv");
+  }
+};
+
+/* ---------- Init ---------- */
+(async function init(){
+  if(dbConfigured()){
+    try{ sb = window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY); }catch(e){ sb=null; }
+  }
+  await loadAll();
+  render();
+  if(sb) setInterval(backgroundSync, SYNC_INTERVAL_MS); // sinkronisasi antar perangkat
+})();
+</script>
+</body>
+</html>
